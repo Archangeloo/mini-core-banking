@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/MiniCore.Api/MiniCore.Api.csproj" />
+    <Project Path="src/MiniCore.Application/MiniCore.Application.csproj" />
+    <Project Path="src/MiniCore.Domain/MiniCore.Domain.csproj" />
+    <Project Path="src/MiniCore.Infrastructure/MiniCore.Infrastructure.csproj" />
   </Folder>
 </Solution>
