@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MiniCore.Application\MiniCore.Application.csproj" />
+    <ProjectReference Include="..\MiniCore.Infrastructure\MiniCore.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

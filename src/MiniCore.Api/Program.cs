@@ -1,8 +1,10 @@
+using Microsoft.EntityFrameworkCore;
+using MiniCore.Infrastructure.Persistence;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddDbContext<MiniCoreDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("MiniCore")));
 
 var app = builder.Build();
 
@@ -16,4 +18,10 @@ app.UseHttpsRedirection();
 
 app.MapGet("/healthz", () => Results.Ok("ok"))
     .WithName("HealthCheck");
+
+
+app.MapGet("/readyz", async (MiniCoreDbContext db, CancellationToken ct) =>
+    await db.Database.CanConnectAsync(ct)
+        ? Results.Ok(new { status = "Ready" })
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 app.Run();
