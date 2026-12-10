@@ -29,8 +29,13 @@ public class Person
         //PasswordHash
         if (string.IsNullOrWhiteSpace(passwordHash))
             throw new ArgumentException("Hash não pode estar vazio.");
+        //Cpf
+        if (string.IsNullOrWhiteSpace(cpf))
+            throw new ArgumentException("CPF não pode estar vazio.");
+        if (!CpfValidator.IsValid(cpf))
+            throw new ArgumentException("CPF inválido.");
         Name = name.Trim();
-        Cpf = cpf;
+        Cpf = cpf.Replace(".", "").Replace("-", "");
         Email = email.Trim().ToLowerInvariant();
         PasswordHash = passwordHash;
         BirthDate = birthDate;
