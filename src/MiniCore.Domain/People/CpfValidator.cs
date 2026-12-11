@@ -7,7 +7,7 @@ public static class CpfValidator
         if (string.IsNullOrWhiteSpace(cpf))
             return false;
 
-        string digits = cpf.Replace(".", "").Replace("-", "");
+        string digits = Normalize(cpf);
         if (digits.Length != 11)
             return false;
         if (!digits.All(char.IsDigit))
@@ -34,5 +34,9 @@ public static class CpfValidator
 
         int remainder = sum % 11;
         return remainder < 2 ? 0 : 11 - remainder;
+    }
+    public static string Normalize(string cpf)
+    {
+       return cpf.Replace(".", "").Replace("-", "");
     }
 }
