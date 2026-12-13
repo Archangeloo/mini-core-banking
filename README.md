@@ -11,7 +11,8 @@ Projeto pessoal de portfólio backend. O foco é um domínio em que bug custa di
 | Linguagem e API | C# · .NET 10 · ASP.NET Core Web API |
 | Banco de dados | PostgreSQL 17 · EF Core 10 (Npgsql) |
 | Cache | Redis 8 |
-| Segurança | Hash de senha PBKDF2 (`PasswordHasher` do ASP.NET Identity) |
+| Segurança | Hash de senha PBKDF2 (`PasswordHasher` do ASP.NET Identity) · JWT (HS256) com JwtBearer |
+| Erros | `ProblemDetails` (RFC 9457) |
 | Infra local | Docker Compose |
 
 ## Arquitetura
@@ -25,7 +26,7 @@ Api → Application → Domain ← Infrastructure
 | **Domain** | Entidades e regras de negócio. Não depende de nenhuma outra camada nem de framework. |
 | **Application** | Casos de uso (ex: `RegisterPersonService`) e as interfaces que eles precisam (`IPersonRepository`, `IPasswordHasher`). |
 | **Infrastructure** | Implementa essas interfaces: EF Core, PostgreSQL, hash de senha. |
-| **Api** | Rotas HTTP, injeção de dependência e configuração. |
+| **Api** | Rotas HTTP, autenticação, tratamento de erros, injeção de dependência e configuração. |
 
 A Application depende de interfaces, não de implementações (Inversão de Dependência). Trocar o banco ou o algoritmo de hash não mexe na regra de negócio.
 
@@ -40,16 +41,32 @@ docker compose up -d
 # 2. Cria as tabelas no banco
 dotnet ef database update --project src/MiniCore.Infrastructure --startup-project src/MiniCore.Api
 
-# 3. Roda a API
+# 3. Define a chave de assinatura do JWT (fica só na sua máquina, nunca no repositório)
+dotnet user-secrets set "Jwt:Key" "<sua-chave-base64>" --project src/MiniCore.Api
+
+# 4. Roda a API
 dotnet run --project src/MiniCore.Api
 ```
 
-Depois confira:
+A chave precisa ser aleatória e longa (48 bytes em base64). Para gerar uma no PowerShell 7:
 
-| Rota | O que faz |
-| --- | --- |
-| `GET http://localhost:5104/healthz` | A API está de pé |
-| `GET http://localhost:5104/readyz` | A API consegue falar com o PostgreSQL (`503` se o banco estiver fora) |
+```powershell
+[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+```
+
+## Endpoints
+
+A API sobe em `http://localhost:5104`.
+
+| Método e rota | O que faz | Respostas |
+| --- | --- | --- |
+| `GET /healthz` | A API está de pé | `200` |
+| `GET /readyz` | A API consegue falar com o PostgreSQL | `200` · `503` banco fora |
+| `POST /people` | Cadastra uma pessoa | `201` com `Location` · `400` dados inválidos · `409` CPF ou e-mail já cadastrado |
+| `POST /auth/login` | Confere e-mail e senha e devolve um JWT válido por 15 minutos | `200` · `401` |
+| `GET /people/me` | Dados da pessoa logada (exige `Authorization: Bearer <token>`) | `200` · `401` sem token |
+
+Todo erro volta no formato `ProblemDetails` (RFC 9457). Erros inesperados viram `500` com `traceId`, sem stack trace exposto.
 
 ## O que já está pronto
 
@@ -59,14 +76,28 @@ Depois confira:
 - EF Core + Npgsql com connection string no `appsettings`
 - Health checks: `/healthz` (liveness) e `/readyz` (readiness com `CanConnectAsync`)
 
-**Módulo Pessoas (em andamento)**
+**Módulo Pessoas**
 - Entidade `Person` com invariantes no construtor: nome obrigatório, maior de 18 anos, data de nascimento como `DateOnly`, propriedades com `private set`
 - `CpfValidator`: normaliza o CPF e confere os dígitos verificadores
 - `EmailValidator`: normaliza (trim + minúsculas), limita a 254 caracteres e valida o domínio
 - `RegisterPersonService`: barra CPF e e-mail duplicados e salva só o hash da senha, nunca a senha
 - `IdentityPasswordHasher`: adapter sobre o `PasswordHasher` do ASP.NET Identity (PBKDF2 com salt)
 - `PersonRepository` com EF Core e migration `CreatePeople` com índices `UNIQUE` em CPF e e-mail (proteção contra cadastro duplicado mesmo em requisições simultâneas)
+- `POST /people` com `201 Created` + `Location`, `409` para duplicidade (`DuplicatePersonException`) e `400` para dados inválidos
 - Pacotes auditados com `dotnet list package --vulnerable`
+
+**Autenticação**
+- `POST /auth/login` verifica a senha contra o hash PBKDF2 e emite um JWT HS256 de 15 minutos
+- Login errado devolve `401` com mensagem genérica, sem revelar se o e-mail existe (proteção contra enumeração de usuários)
+- Chave de assinatura em User Secrets, fora do repositório
+- `JwtBearer` valida o token; rotas protegidas com `RequireAuthorization`
+
+**Tratamento de erros**
+- `UseExceptionHandler` global devolvendo `ProblemDetails`, com `traceId` para rastrear e sem vazar detalhes internos
+
+**Módulo Contas & Ledger (em andamento)**
+- Entidade `Account` com saldo em centavos (`long`) que só muda por `Credit` e `Debit` e nunca fica negativo (`InsufficientFundsException`)
+- Entidade `Transaction` imutável, com tipo (`Credit`/`Debit`) e status (`Pending`/`Posted`/`Reversed`)
 
 ## Roadmap
 
@@ -74,9 +105,9 @@ Depois confira:
 | --- | --- |
 | Setup: solution em 4 camadas, `/healthz` | ✅ |
 | Docker Compose, PostgreSQL, Redis, EF Core, `/readyz` | ✅ |
-| Pessoas: entidade, validações, hash de senha, repositório, `POST /people` | 🚧 |
-| Autenticação JWT e ownership (cada um só mexe na própria conta) | ⏳ |
-| Contas & Ledger: saldo em centavos (`long`), lançamentos imutáveis | ⏳ |
+| Pessoas: entidade, validações, hash de senha, repositório, `POST /people` | ✅ |
+| Autenticação: login com JWT, rotas protegidas | ✅ |
+| Contas & Ledger: saldo em centavos (`long`), lançamentos imutáveis, ownership (cada um só mexe na própria conta) | 🚧 |
 | Concorrência & Idempotência: locks, `Idempotency-Key`, `409` | ⏳ |
 | Pix: cobrança com txid, BR Code, expiração e webhook com HMAC-SHA256 | ⏳ |
 | Pix: pagamento em dois estágios (reserva e liquidação) | ⏳ |
@@ -98,3 +129,4 @@ Cada decisão importante tem um registro com contexto, alternativas e consequên
 - [ADR 0003: Hash de senha com `PasswordHasher` do ASP.NET Identity](docs/adr/0003-hash-de-senha-pbkdf2.md)
 - [ADR 0004: Unicidade de CPF e e-mail garantida no banco](docs/adr/0004-unicidade-no-banco.md)
 - [ADR 0005: `DateOnly` na data de nascimento](docs/adr/0005-dateonly-na-data-de-nascimento.md)
+- [ADR 0006: JWT com chave simétrica em User Secrets](docs/adr/0006-jwt-com-chave-simetrica.md)

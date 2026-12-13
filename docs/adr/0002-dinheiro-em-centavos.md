@@ -1,12 +1,12 @@
 # ADR 0002: Dinheiro em centavos com `long`
 
-**Status:** Proposto · vale a partir do módulo Contas & Ledger
+**Status:** Aceito · 2026-12-13
 
 ## Contexto
 Valores monetários precisam de precisão exata. Em ponto flutuante, `0.1 + 0.2` não dá `0.3`, e num banco essa diferença aparece no extrato.
 
 ## Decisão
-Guardar todo valor monetário como inteiro em centavos, em `long` (ex: `BalanceCents`). R$ 10,50 vira `1050`. A conversão pra reais acontece só na hora de exibir.
+Guardar todo valor monetário como inteiro em centavos, em `long` (ex: o saldo da entidade `Account`). R$ 10,50 vira `1050`. A conversão pra reais acontece só na hora de exibir.
 
 ## Alternativas consideradas
 - **`double`/`float`:** rápido, mas impreciso. Descartado.
