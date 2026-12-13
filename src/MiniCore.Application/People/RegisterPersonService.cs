@@ -11,7 +11,7 @@ public class RegisterPersonService
         _people = people;
         _passwordHasher = passwordHasher;
     }
-    public async Task<int> RegisterAsync(string name, string cpf, string email, string password, DateTime birthDate, CancellationToken cancellationToken = default)
+    public async Task<int> RegisterAsync(string name, string cpf, string email, string password, DateOnly birthDate, CancellationToken cancellationToken = default)
     {
         //Cpf
         cpf = CpfValidator.Normalize(cpf);
