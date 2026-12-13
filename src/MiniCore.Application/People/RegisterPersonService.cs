@@ -17,13 +17,13 @@ public class RegisterPersonService
         cpf = CpfValidator.Normalize(cpf);
         bool existsCpf = await _people.ExistsByCpfAsync(cpf, cancellationToken);
         if (existsCpf)
-            throw new InvalidOperationException("CPF já registrado.");
+            throw new DuplicatePersonException("CPF já registrado.");
 
         //Email
         email = EmailValidator.Normalize(email);
         bool existsEmail = await _people.ExistsByEmailAsync(email, cancellationToken);
         if (existsEmail)
-            throw new InvalidOperationException("Email já registrado");
+            throw new DuplicatePersonException("Email já registrado.");
 
         //Hashed Password
         string passwordHash = _passwordHasher.Hash(password);

@@ -11,8 +11,10 @@ builder.Services.AddDbContext<MiniCoreDbContext>(options => options.UseNpgsql(bu
 builder.Services.AddScoped<IPasswordHasher, IdentityPasswordHasher>();
 builder.Services.AddScoped<IPersonRepository, PersonRepository>();
 builder.Services.AddScoped<RegisterPersonService>();
+builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+app.UseExceptionHandler();   
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -38,7 +40,7 @@ app.MapPost("/people", async (RegisterPersonRequest request, RegisterPersonServi
         var id = await service.RegisterAsync(request.Name, request.Cpf, request.Email, request.Password, request.BirthDate, ct);
         return Results.Created($"/people/{id}", new { id });
     }
-    catch (InvalidOperationException ex)
+    catch (DuplicatePersonException ex)
     {
         return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Cadastro duplicado", detail: ex.Message);
     }
