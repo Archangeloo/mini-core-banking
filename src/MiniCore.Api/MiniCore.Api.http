@@ -12,6 +12,7 @@ Content-Type: application/json
 }
 
 ###
+# @name login
 POST {{host}}/auth/login
 Content-Type: application/json
 
@@ -19,5 +20,13 @@ Content-Type: application/json
   "email": "gustavo@teste.com",
   "password": "Senha123!"
 }
+
+###
+GET {{host}}/people/me
+
+###
+
+GET {{host}}/people/me
+Authorization: Bearer {{login.response.body.token}}
 
 ###

@@ -1,4 +1,8 @@
+using System.Security.Claims;
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using MiniCore.Api.People;
 using MiniCore.Application.People;
 using MiniCore.Infrastructure.Persistence;
@@ -13,12 +17,26 @@ builder.Services.AddScoped<IPersonRepository, PersonRepository>();
 builder.Services.AddScoped<RegisterPersonService>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<ITokenService, JwtTokenService>();
+builder.Services.AddAuthorization();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+        };
+    });
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 app.UseExceptionHandler();
+app.UseAuthentication();
+app.UseAuthorization();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -65,4 +83,11 @@ app.MapPost("/auth/login", async (LoginRequest request, LoginService service, Ca
         return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Dados inválidos.", detail: ex.Message);
     }
 });
+
+app.MapGet("/people/me", (ClaimsPrincipal user) =>
+{
+    var id = user.FindFirst("sub")!.Value;
+    return Results.Ok(new { id });
+})
+.RequireAuthorization();
 app.Run();
