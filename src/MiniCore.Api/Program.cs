@@ -11,10 +11,11 @@ builder.Services.AddDbContext<MiniCoreDbContext>(options => options.UseNpgsql(bu
 builder.Services.AddScoped<IPasswordHasher, IdentityPasswordHasher>();
 builder.Services.AddScoped<IPersonRepository, PersonRepository>();
 builder.Services.AddScoped<RegisterPersonService>();
+builder.Services.AddScoped<LoginService>();
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
-app.UseExceptionHandler();   
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -42,12 +43,24 @@ app.MapPost("/people", async (RegisterPersonRequest request, RegisterPersonServi
     }
     catch (DuplicatePersonException ex)
     {
-        return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Cadastro duplicado", detail: ex.Message);
+        return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Cadastro duplicado.", detail: ex.Message);
     }
     catch (ArgumentException ex)
     {
-        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Dados inválidos", detail: ex.Message);
+        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Dados inválidos.", detail: ex.Message);
     }
+});
 
+app.MapPost("/auth/login", async (LoginRequest request, LoginService service, CancellationToken ct) =>
+{
+    try
+    {
+        var id = await service.LoginAsync(request.Email, request.Password, ct);
+        return Results.Ok(new { id });
+    }
+    catch (InvalidCredentialsException ex)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Dados inválidos.", detail: ex.Message);
+    }
 });
 app.Run();

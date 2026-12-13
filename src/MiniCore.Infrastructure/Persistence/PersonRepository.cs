@@ -22,4 +22,8 @@ public class PersonRepository(MiniCoreDbContext dbContext) : IPersonRepository
        return dbContext.People.AnyAsync(x => x.Email == email, cancellationToken);
     }
 
+    public Task<Person?> GetPersonByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        return dbContext.People.FirstOrDefaultAsync(x => x.Email == email, cancellationToken);
+    }
 }
