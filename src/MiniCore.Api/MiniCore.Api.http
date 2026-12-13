@@ -16,7 +16,7 @@ POST {{host}}/auth/login
 Content-Type: application/json
 
 {
-  "email": "gustavo@a.com",
+  "email": "gustavo@teste.com",
   "password": "Senha123!"
 }
 

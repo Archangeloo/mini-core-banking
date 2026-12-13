@@ -12,6 +12,7 @@ builder.Services.AddScoped<IPasswordHasher, IdentityPasswordHasher>();
 builder.Services.AddScoped<IPersonRepository, PersonRepository>();
 builder.Services.AddScoped<RegisterPersonService>();
 builder.Services.AddScoped<LoginService>();
+builder.Services.AddScoped<ITokenService, JwtTokenService>();
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
@@ -51,12 +52,13 @@ app.MapPost("/people", async (RegisterPersonRequest request, RegisterPersonServi
     }
 });
 
-app.MapPost("/auth/login", async (LoginRequest request, LoginService service, CancellationToken ct) =>
+app.MapPost("/auth/login", async (LoginRequest request, LoginService service, CancellationToken ct, ITokenService tokenService) =>
 {
     try
     {
         var id = await service.LoginAsync(request.Email, request.Password, ct);
-        return Results.Ok(new { id });
+        var token = tokenService.GenerateToken(id);
+        return Results.Ok(new { token });
     }
     catch (InvalidCredentialsException ex)
     {
