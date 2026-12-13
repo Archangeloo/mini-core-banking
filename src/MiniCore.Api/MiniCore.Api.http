@@ -1,6 +1,14 @@
-@MiniCore.Api_HostAddress = http://localhost:5104
+@host = http://localhost:5104
 
-GET {{MiniCore.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+POST {{host}}/people
+Content-Type: application/json
+
+{
+  "name": "Maria Teste",
+  "cpf": "111.111.111-11",
+  "email": "joao@teste.com",
+  "password": "Senha123!",
+  "birthDate": "1995-04-10"
+}
 
 ###
