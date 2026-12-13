@@ -22,4 +22,22 @@ public class Account
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public Transaction Credit(long amountCents)
+    {
+        var transaction = new Transaction(Id, TransactionType.Credit, amountCents);
+        BalanceCents += amountCents;
+        UpdatedAt = DateTime.UtcNow;
+        return transaction;
+    }
+    public Transaction Debit(long amountCents)
+    {
+        var transaction = new Transaction(Id, TransactionType.Debit, amountCents);
+        if (amountCents > BalanceCents)
+        {
+            throw new InsufficientFundsException("Saldo insuficiente.");
+        }
+        BalanceCents -= amountCents;
+        UpdatedAt = DateTime.UtcNow;
+        return transaction;
+    }
 }
