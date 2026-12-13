@@ -40,11 +40,11 @@ app.MapPost("/people", async (RegisterPersonRequest request, RegisterPersonServi
     }
     catch (InvalidOperationException ex)
     {
-        return Results.Conflict(new {error = ex.Message});
+        return Results.Problem(statusCode: StatusCodes.Status409Conflict, title: "Cadastro duplicado", detail: ex.Message);
     }
     catch (ArgumentException ex)
     {
-        return Results.BadRequest(new {error = ex.Message});
+        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Dados inválidos", detail: ex.Message);
     }
 
 });
