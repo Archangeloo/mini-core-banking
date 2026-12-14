@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MiniCore.Application.Accounts;
 using MiniCore.Domain.Accounts;
 
 namespace MiniCore.Infrastructure.Persistence;

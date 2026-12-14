@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniCore.Api.People;
+using MiniCore.Application.Accounts;
 using MiniCore.Application.Common;
 using MiniCore.Application.People;
 using MiniCore.Domain.Accounts;

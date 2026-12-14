@@ -1,4 +1,6 @@
-namespace MiniCore.Domain.Accounts;
+using MiniCore.Domain.Accounts;
+
+namespace MiniCore.Application.Accounts;
 
 public interface IAccountRepository
 {
