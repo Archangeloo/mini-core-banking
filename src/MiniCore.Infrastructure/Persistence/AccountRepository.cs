@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using MiniCore.Domain.Accounts;
 
 namespace MiniCore.Infrastructure.Persistence;
@@ -9,5 +10,9 @@ public class AccountRepository(MiniCoreDbContext dbContext) : IAccountRepository
     {
         dbContext.Accounts.Add(account);
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+    public Task<Account?> GetByPersonIdAsync(int personId, CancellationToken cancellationToken)
+    {
+        return dbContext.Accounts.FirstOrDefaultAsync(x => x.PersonId == personId, cancellationToken);
     }
 }

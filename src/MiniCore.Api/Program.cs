@@ -94,4 +94,21 @@ app.MapGet("/people/me", (ClaimsPrincipal user) =>
     return Results.Ok(new { id });
 })
 .RequireAuthorization();
+
+app.MapGet("/accounts/me/balance", async (ClaimsPrincipal user, IAccountRepository accountRepository, CancellationToken ct) =>
+{
+    var sub = user.FindFirst("sub")!.Value;
+    var personId = int.Parse(sub);
+
+    var account = await accountRepository.GetByPersonIdAsync(personId, ct);
+
+    if (account is null)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Conta não encontrada.", detail: "Nenhuma conta encontrada para o usuário autenticado.");
+    }
+
+    return Results.Ok(new { balanceCents = account.BalanceCents });
+})
+.RequireAuthorization();
+
 app.Run();
