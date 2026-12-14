@@ -5,8 +5,8 @@ Content-Type: application/json
 
 {
   "name": "Gustavo",
-  "cpf": "24696858855",
-  "email": "gisele@teste.com",
+  "cpf": "11144477735",
+  "email": "teste@teste.com",
   "password": "Senha123!",
   "birthDate": "1995-04-10"
 }

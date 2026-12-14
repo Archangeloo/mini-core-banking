@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniCore.Api.People;
+using MiniCore.Application.Common;
 using MiniCore.Application.People;
 using MiniCore.Domain.Accounts;
 using MiniCore.Infrastructure.Persistence;
@@ -19,6 +20,7 @@ builder.Services.AddScoped<RegisterPersonService>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<ITokenService, JwtTokenService>();
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddAuthorization();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
