@@ -12,52 +12,61 @@ using MiniCore.Infrastructure.Persistence;
 using MiniCore.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
-
+// ========== Serviços: infraestrutura ==========
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<MiniCoreDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("MiniCore")));
-builder.Services.AddScoped<IPasswordHasher, IdentityPasswordHasher>();
+builder.Services.AddProblemDetails();
+
+// ========== Serviços: repositórios e transação ==========
 builder.Services.AddScoped<IPersonRepository, PersonRepository>();
+builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+// ========== Serviços: casos de uso ==========
 builder.Services.AddScoped<RegisterPersonService>();
 builder.Services.AddScoped<LoginService>();
+builder.Services.AddScoped<DepositService>();
+
+// ========== Serviços: segurança (senha e JWT) ==========
+builder.Services.AddScoped<IPasswordHasher, IdentityPasswordHasher>();
 builder.Services.AddScoped<ITokenService, JwtTokenService>();
-builder.Services.AddScoped<IAccountRepository, AccountRepository>();
-builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddAuthorization();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
+{
+    options.MapInboundClaims = false;
+    options.TokenValidationParameters = new TokenValidationParameters
     {
-        options.MapInboundClaims = false;
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = false,
-            ValidateAudience = false,
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
-        };
-    });
-builder.Services.AddProblemDetails();
+        ValidateIssuer = false,
+        ValidateAudience = false,
+        IssuerSigningKey = new SymmetricSecurityKey(
+    Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+    };
+});
 
 var app = builder.Build();
-app.UseExceptionHandler();
-app.UseAuthentication();
-app.UseAuthorization();
 
+// ========== Pipeline (middlewares) ==========
+app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
-
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
+// ========== Endpoints: saúde ==========
 app.MapGet("/healthz", () => Results.Ok("ok"))
     .WithName("HealthCheck");
-
 
 app.MapGet("/readyz", async (MiniCoreDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
         ? Results.Ok(new { status = "Ready" })
         : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 
+// ========== Endpoints: pessoas e autenticação ==========
 app.MapPost("/people", async (RegisterPersonRequest request, RegisterPersonService service, CancellationToken ct) =>
 {
     try
@@ -96,6 +105,7 @@ app.MapGet("/people/me", (ClaimsPrincipal user) =>
 })
 .RequireAuthorization();
 
+// ========== Endpoints: contas ==========
 app.MapGet("/accounts/me/balance", async (ClaimsPrincipal user, IAccountRepository accountRepository, CancellationToken ct) =>
 {
     var sub = user.FindFirst("sub")!.Value;
@@ -111,5 +121,9 @@ app.MapGet("/accounts/me/balance", async (ClaimsPrincipal user, IAccountReposito
     return Results.Ok(new { balanceCents = account.BalanceCents });
 })
 .RequireAuthorization();
+
+// app.MapPost("/accounts/me/deposits",){
+//     //
+// }
 
 app.Run();
