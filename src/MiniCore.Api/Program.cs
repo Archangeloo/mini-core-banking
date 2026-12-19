@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using MiniCore.Api.Accounts;
 using MiniCore.Api.People;
 using MiniCore.Application.Accounts;
 using MiniCore.Application.Common;
@@ -122,8 +123,23 @@ app.MapGet("/accounts/me/balance", async (ClaimsPrincipal user, IAccountReposito
 })
 .RequireAuthorization();
 
-// app.MapPost("/accounts/me/deposits",){
-//     //
-// }
+app.MapPost("/accounts/me/deposits", async (DepositRequest request, DepositService service, ClaimsPrincipal user, CancellationToken ct) =>
+{
+    var sub = user.FindFirst("sub")!.Value;
+    var personId = int.Parse(sub);
+    try
+    {
+        var balanceCents = await service.DepositAsync(personId, request.AmountCents, ct);
+        return Results.Ok(new { balanceCents });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Dados inválidos.", detail: ex.Message);
+    } catch(AccountNotFoundException ex)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Conta não encontrada.", detail: ex.Message);
+    }
+})
+.RequireAuthorization();
 
 app.Run();

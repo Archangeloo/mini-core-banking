@@ -17,7 +17,7 @@ POST {{host}}/auth/login
 Content-Type: application/json
 
 {
-  "email": "testeip@teste.com",
+  "email": "teste@teste.com",
   "password": "Senha123!"
 }
 
@@ -33,3 +33,10 @@ GET {{host}}/accounts/me/balance
 Authorization: Bearer {{login.response.body.token}}
 
 ###
+POST {{host}}/accounts/me/deposits
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{
+  "amountCents": -100
+}
