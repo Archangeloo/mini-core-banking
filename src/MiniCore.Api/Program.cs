@@ -28,6 +28,7 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<RegisterPersonService>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddScoped<DepositService>();
+builder.Services.AddScoped<WithdrawService>();
 
 // ========== Serviços: segurança (senha e JWT) ==========
 builder.Services.AddScoped<IPasswordHasher, IdentityPasswordHasher>();
@@ -135,9 +136,34 @@ app.MapPost("/accounts/me/deposits", async (DepositRequest request, DepositServi
     catch (ArgumentException ex)
     {
         return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Dados inválidos.", detail: ex.Message);
-    } catch(AccountNotFoundException ex)
+    }
+    catch (AccountNotFoundException ex)
     {
         return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Conta não encontrada.", detail: ex.Message);
+    }
+})
+.RequireAuthorization();
+
+app.MapPost("/accounts/me/withdrawals", async (WithdrawRequest request, WithdrawService service, ClaimsPrincipal user, CancellationToken ct) =>
+{
+    var sub = user.FindFirst("sub")!.Value;
+    var personId = int.Parse(sub);
+    try
+    {
+        var balanceCents = await service.WithdrawAsync(personId, request.AmountCents, ct);
+        return Results.Ok(new { balanceCents });
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Dados inválidos.", detail: ex.Message);
+    }
+    catch (AccountNotFoundException ex)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Conta não encontrada.", detail: ex.Message);
+    }
+    catch (InsufficientFundsException ex)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Saldo insuficiente.", detail: ex.Message);
     }
 })
 .RequireAuthorization();
