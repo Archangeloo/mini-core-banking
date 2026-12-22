@@ -16,4 +16,11 @@ public class AccountRepository(MiniCoreDbContext dbContext) : IAccountRepository
     {
         return dbContext.Accounts.FirstOrDefaultAsync(x => x.PersonId == personId, cancellationToken);
     }
+
+    public async Task<Account?> GetByPersonIdForUpdateAsync(int personId, CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Accounts
+        .FromSql($"""SELECT * FROM "Accounts" WHERE "PersonId" = {personId} FOR UPDATE""")
+        .FirstOrDefaultAsync(cancellationToken);
+    }
 }

@@ -17,7 +17,7 @@ public class DepositService
     public async Task<long> DepositAsync(int personId, long amountCents, CancellationToken ct)
     {
         await _unitOfWork.BeginTransactionAsync(ct);
-        var account = await _accountRepository.GetByPersonIdAsync(personId, ct);
+        var account = await _accountRepository.GetByPersonIdForUpdateAsync(personId, ct);
 
         if (account is null)
         {

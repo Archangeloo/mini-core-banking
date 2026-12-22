@@ -38,7 +38,7 @@ Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
-  "amountCents": 5000
+  "amountCents": 1000
 }
 
 ###
