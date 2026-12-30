@@ -2,7 +2,7 @@
 
 O "coração" de um banco digital em versão reduzida: pessoas, contas com saldo em tempo real, ledger imutável, Pix, boleto e TED, construído do zero em .NET 10.
 
-Projeto pessoal de portfólio backend. O foco é um domínio em que bug custa dinheiro, então cada regra vem com validação, teste e decisão documentada.
+Projeto pessoal de portfólio backend. O foco é um domínio em que bug custa dinheiro, então cada regra vem com validação no Domain e decisão documentada em ADR. Testes automatizados estão no roadmap.
 
 ## Stack
 
@@ -10,7 +10,7 @@ Projeto pessoal de portfólio backend. O foco é um domínio em que bug custa di
 | --- | --- |
 | Linguagem e API | C# · .NET 10 · ASP.NET Core Web API |
 | Banco de dados | PostgreSQL 17 · EF Core 10 (Npgsql) |
-| Cache | Redis 8 |
+| Cache | Redis 8 (sobe no Docker, reservado para os próximos módulos) |
 | Segurança | Hash de senha PBKDF2 (`PasswordHasher` do ASP.NET Identity) · JWT (HS256) com JwtBearer |
 | Erros | `ProblemDetails` (RFC 9457) |
 | Infra local | Docker Compose |
@@ -24,7 +24,7 @@ Api → Application → Domain ← Infrastructure
 | Camada | Responsabilidade |
 | --- | --- |
 | **Domain** | Entidades e regras de negócio. Não depende de nenhuma outra camada nem de framework. |
-| **Application** | Casos de uso (ex: `RegisterPersonService`) e as interfaces que eles precisam (`IPersonRepository`, `IPasswordHasher`). |
+| **Application** | Casos de uso (ex: `RegisterPersonService`) e as interfaces que eles precisam (`IPersonRepository`, `IPasswordHasher`, `IUnitOfWork`). |
 | **Infrastructure** | Implementa essas interfaces: EF Core, PostgreSQL, hash de senha. |
 | **Api** | Rotas HTTP, autenticação, tratamento de erros, injeção de dependência e configuração. |
 
@@ -64,7 +64,23 @@ A API sobe em `http://localhost:5104`.
 | `GET /readyz` | A API consegue falar com o PostgreSQL | `200` · `503` banco fora |
 | `POST /people` | Cadastra uma pessoa | `201` com `Location` · `400` dados inválidos · `409` CPF ou e-mail já cadastrado |
 | `POST /auth/login` | Confere e-mail e senha e devolve um JWT válido por 15 minutos | `200` · `401` |
-| `GET /people/me` | Dados da pessoa logada (exige `Authorization: Bearer <token>`) | `200` · `401` sem token |
+| `GET /people/me` | Dados da pessoa logada | `200` · `401` sem token |
+| `GET /accounts/me/balance` | Saldo da conta da pessoa logada, em centavos | `200` · `401` · `404` conta não encontrada |
+| `POST /accounts/me/deposits` | Deposita `amountCents` na própria conta | `200` · `400` valor inválido · `401` · `404` |
+| `POST /accounts/me/withdrawals` | Saca `amountCents` da própria conta (exige header `Idempotency-Key`) | `200` · `400` valor inválido ou sem chave · `401` · `404` · `422` saldo insuficiente ou chave reutilizada com outro valor |
+
+As rotas de `/people/me` e `/accounts/me` exigem `Authorization: Bearer <token>`. A conta é sempre a do dono do token: não existe id de conta na URL para trocar (proteção contra BOLA/IDOR).
+
+Exemplo de saque:
+
+```http
+POST /accounts/me/withdrawals
+Authorization: Bearer <token>
+Idempotency-Key: 6f1c2a9e-0b7d-4c3e-9a51-2d8e7f4b1c60
+Content-Type: application/json
+
+{ "amountCents": 1050 }
+```
 
 Todo erro volta no formato `ProblemDetails` (RFC 9457). Erros inesperados viram `500` com `traceId`, sem stack trace exposto.
 
@@ -95,9 +111,16 @@ Todo erro volta no formato `ProblemDetails` (RFC 9457). Erros inesperados viram 
 **Tratamento de erros**
 - `UseExceptionHandler` global devolvendo `ProblemDetails`, com `traceId` para rastrear e sem vazar detalhes internos
 
-**Módulo Contas & Ledger (em andamento)**
-- Entidade `Account` com saldo em centavos (`long`) que só muda por `Credit` e `Debit` e nunca fica negativo (`InsufficientFundsException`)
+**Módulo Contas & Ledger**
+- Entidade `Account` com saldo em centavos (`long`) que só muda por `Credit` e `Debit` e nunca fica negativo (`InsufficientFundsException`, `422`)
 - Entidade `Transaction` imutável, com tipo (`Credit`/`Debit`) e status (`Pending`/`Posted`/`Reversed`)
+- Pessoa e conta criadas na mesma transação (`IUnitOfWork`): ou nascem as duas, ou nenhuma
+- Depósito e saque gravam o lançamento e atualizam o saldo na mesma transação SQL
+
+**Concorrência & Idempotência (em andamento)**
+- `SELECT ... FOR UPDATE` na conta durante depósito e saque: duas operações na mesma conta entram em fila em vez de ler o mesmo saldo (testado à mão com dois saques simultâneos: um `200`, outro `422`)
+- Saque idempotente: header `Idempotency-Key` obrigatório, tabela `IdempotencyRecords` com índice `UNIQUE (AccountId, Key)` gravada na mesma transação do débito
+- Reenviar o mesmo saque devolve o mesmo resultado sem debitar de novo; mesma chave com valor diferente devolve `422`
 
 ## Roadmap
 
@@ -107,8 +130,8 @@ Todo erro volta no formato `ProblemDetails` (RFC 9457). Erros inesperados viram 
 | Docker Compose, PostgreSQL, Redis, EF Core, `/readyz` | ✅ |
 | Pessoas: entidade, validações, hash de senha, repositório, `POST /people` | ✅ |
 | Autenticação: login com JWT, rotas protegidas | ✅ |
-| Contas & Ledger: saldo em centavos (`long`), lançamentos imutáveis, ownership (cada um só mexe na própria conta) | 🚧 |
-| Concorrência & Idempotência: locks, `Idempotency-Key`, `409` | ⏳ |
+| Contas & Ledger: saldo em centavos (`long`), lançamentos imutáveis, depósito, saque, ownership | ✅ |
+| Concorrência & Idempotência: `FOR UPDATE` ✅, `Idempotency-Key` no saque ✅, no depósito ⏳ | 🚧 |
 | Pix: cobrança com txid, BR Code, expiração e webhook com HMAC-SHA256 | ⏳ |
 | Pix: pagamento em dois estágios (reserva e liquidação) | ⏳ |
 | Boleto: emissão, webhook e job de expiração | ⏳ |
