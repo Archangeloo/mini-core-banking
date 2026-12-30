@@ -7,8 +7,9 @@ public class IdempotencyRecord
     public string Key { get; private set; }
     public long BalanceCents { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    public long AmountCents { get; private set; }
 
-    public IdempotencyRecord(int accountId, string key, long balanceCents)
+    public IdempotencyRecord(int accountId, string key, long amountCents, long balanceCents)
     {
         if (accountId <= 0)
         {
@@ -20,11 +21,16 @@ public class IdempotencyRecord
         }
         if (string.IsNullOrWhiteSpace(key))
         {
-            throw new ArgumentException("A chave de indempotência não pode estar vazia");
+            throw new ArgumentException("A chave de idempotência não pode estar vazia");
+        }
+        if (amountCents <= 0)
+        {
+            throw new ArgumentException("amountCents deve ser maior que 0");
         }
         AccountId = accountId;
         Key = key;
         BalanceCents = balanceCents;
         CreatedAt = DateTime.UtcNow;
+        AmountCents = amountCents;
     }
 }

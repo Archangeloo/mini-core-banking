@@ -171,6 +171,10 @@ app.MapPost("/accounts/me/withdrawals", async (WithdrawRequest request, Withdraw
     {
         return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Saldo insuficiente.", detail: ex.Message);
     }
+    catch (IdempotencyKeyConflictException ex)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Chave de idempotência já utilizada.", detail: ex.Message);
+    }
 })
 .RequireAuthorization();
 

@@ -61,6 +61,9 @@ namespace MiniCore.Infrastructure.Migrations
                     b.Property<int>("AccountId")
                         .HasColumnType("integer");
 
+                    b.Property<long>("AmountCents")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("BalanceCents")
                         .HasColumnType("bigint");
 

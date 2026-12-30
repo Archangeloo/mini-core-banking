@@ -38,15 +38,15 @@ Authorization: Bearer {{login.response.body.token}}
 Content-Type: application/json
 
 {
-  "amountCents": 1000
+  "amountCents": 5000
 }
 
 ###
 POST {{host}}/accounts/me/withdrawals
 Authorization: Bearer {{login.response.body.token}}
-Idempotency-Key: teste-001
+Idempotency-Key: teste-010
 Content-Type: application/json
 
 {
-  "amountCents": 1000
+  "amountCents": 5000
 }
