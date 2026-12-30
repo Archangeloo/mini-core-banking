@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniCore.Api.Accounts;
@@ -23,6 +24,7 @@ builder.Services.AddScoped<IPersonRepository, PersonRepository>();
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<IIdempotencyRepository, IdempotencyRepository>();
 
 // ========== Serviços: casos de uso ==========
 builder.Services.AddScoped<RegisterPersonService>();
@@ -144,13 +146,17 @@ app.MapPost("/accounts/me/deposits", async (DepositRequest request, DepositServi
 })
 .RequireAuthorization();
 
-app.MapPost("/accounts/me/withdrawals", async (WithdrawRequest request, WithdrawService service, ClaimsPrincipal user, CancellationToken ct) =>
+app.MapPost("/accounts/me/withdrawals", async (WithdrawRequest request, WithdrawService service, ClaimsPrincipal user, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct) =>
 {
     var sub = user.FindFirst("sub")!.Value;
     var personId = int.Parse(sub);
+    if (string.IsNullOrWhiteSpace(idempotencyKey))
+    {
+        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Idempotency Key não pode estar vazio.");
+    }
     try
     {
-        var balanceCents = await service.WithdrawAsync(personId, request.AmountCents, ct);
+        var balanceCents = await service.WithdrawAsync(personId, request.AmountCents, idempotencyKey, ct);
         return Results.Ok(new { balanceCents });
     }
     catch (ArgumentException ex)

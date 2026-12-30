@@ -44,8 +44,9 @@ Content-Type: application/json
 ###
 POST {{host}}/accounts/me/withdrawals
 Authorization: Bearer {{login.response.body.token}}
+Idempotency-Key: teste-001
 Content-Type: application/json
 
 {
-  "amountCents": -100
+  "amountCents": 1000
 }

@@ -11,6 +11,7 @@ public class MiniCoreDbContext : DbContext
     public DbSet<Person> People => Set<Person>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -21,5 +22,9 @@ public class MiniCoreDbContext : DbContext
         modelBuilder.Entity<Account>().HasIndex(x => x.PersonId).IsUnique();
         //Transaction
         modelBuilder.Entity<Transaction>().HasIndex(x => x.AccountId);
+        //IdempotencyRecird
+        modelBuilder.Entity<IdempotencyRecord>()
+    .HasIndex(e => new { e.AccountId, e.Key })
+    .IsUnique();
     }
 }
