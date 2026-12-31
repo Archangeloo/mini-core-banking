@@ -5,4 +5,7 @@
     <Project Path="src/MiniCore.Domain/MiniCore.Domain.csproj" />
     <Project Path="src/MiniCore.Infrastructure/MiniCore.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MiniCore.IntegrationTests/MiniCore.IntegrationTests.csproj" />
+  </Folder>
 </Solution>
