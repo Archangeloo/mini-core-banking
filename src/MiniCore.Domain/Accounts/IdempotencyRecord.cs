@@ -8,8 +8,9 @@ public class IdempotencyRecord
     public long BalanceCents { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public long AmountCents { get; private set; }
+    public TransactionType Type { get; private set; }
 
-    public IdempotencyRecord(int accountId, string key, long amountCents, long balanceCents)
+    public IdempotencyRecord(int accountId, string key, long amountCents, long balanceCents, TransactionType type)
     {
         if (accountId <= 0)
         {
@@ -32,5 +33,6 @@ public class IdempotencyRecord
         BalanceCents = balanceCents;
         CreatedAt = DateTime.UtcNow;
         AmountCents = amountCents;
+        Type = type;
     }
 }

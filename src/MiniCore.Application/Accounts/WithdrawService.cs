@@ -32,16 +32,16 @@ public class WithdrawService
         var existingRecord = await _idempotencyRepository.GetByKeyAsync(account.Id, key, ct);
         if (existingRecord is not null)
         {
-            if(existingRecord.AmountCents != amountCents)
+            if(existingRecord.AmountCents != amountCents  || existingRecord.Type != TransactionType.Debit)
             {
-                throw new IdempotencyKeyConflictException("Essa chave já foi usada em um saque com outro valor.");
+                throw new IdempotencyKeyConflictException("Essa chave já foi usada em outra operação.");
             }
             await _unitOfWork.CommitAsync(ct);
             return existingRecord.BalanceCents;
         }
         var transaction = account.Debit(amountCents);
         await _transactionRepository.AddAsync(transaction, ct);
-        var record = new IdempotencyRecord(account.Id, key, amountCents, account.BalanceCents);
+        var record = new IdempotencyRecord(account.Id, key, amountCents, account.BalanceCents, transaction.Type);
         await _idempotencyRepository.AddAsync(record, ct);
         await _unitOfWork.CommitAsync(ct);
         return account.BalanceCents;

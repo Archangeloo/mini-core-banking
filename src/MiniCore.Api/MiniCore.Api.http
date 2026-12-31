@@ -35,19 +35,19 @@ Authorization: Bearer {{login.response.body.token}}
 ###
 POST {{host}}/accounts/me/deposits
 Authorization: Bearer {{login.response.body.token}}
-Idempotency-Key: dep-001
+Idempotency-Key: tipo-001
 Content-Type: application/json
 
 {
-  "amountCents": 15000
+  "amountCents": 1000
 }
 
 ###
 POST {{host}}/accounts/me/withdrawals
 Authorization: Bearer {{login.response.body.token}}
-Idempotency-Key: teste-010
+Idempotency-Key: tipo-001
 Content-Type: application/json
 
 {
-  "amountCents": 5000
+  "amountCents": 1000
 }

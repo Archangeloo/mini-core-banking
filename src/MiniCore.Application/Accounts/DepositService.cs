@@ -30,9 +30,9 @@ public class DepositService
         var existingRecord = await _idempotencyRepository.GetByKeyAsync(account.Id, key, ct);
         if (existingRecord is not null)
         {
-            if (existingRecord.AmountCents != amountCents)
+            if (existingRecord.AmountCents != amountCents || existingRecord.Type != TransactionType.Credit)
             {
-                throw new IdempotencyKeyConflictException("Essa chave já foi usada em outra operação com outro valor.");
+                throw new IdempotencyKeyConflictException("Essa chave já foi usada em outra operação.");
             }
             await _unitOfWork.CommitAsync(ct);
             return existingRecord.BalanceCents;
@@ -40,14 +40,9 @@ public class DepositService
 
         var transaction = account.Credit(amountCents);
         await _transactionRepository.AddAsync(transaction, ct);
-        var record = new IdempotencyRecord(account.Id, key, amountCents, account.BalanceCents);
+        var record = new IdempotencyRecord(account.Id, key, amountCents, account.BalanceCents, transaction.Type);
         await _idempotencyRepository.AddAsync(record, ct);
         await _unitOfWork.CommitAsync(ct);
         return account.BalanceCents;
-    }
-
-    public async Task DepositAsync(int personId, long amountCents, CancellationToken ct)
-    {
-        throw new NotImplementedException();
     }
 }
