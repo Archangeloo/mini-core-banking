@@ -126,13 +126,17 @@ app.MapGet("/accounts/me/balance", async (ClaimsPrincipal user, IAccountReposito
 })
 .RequireAuthorization();
 
-app.MapPost("/accounts/me/deposits", async (DepositRequest request, DepositService service, ClaimsPrincipal user, CancellationToken ct) =>
+app.MapPost("/accounts/me/deposits", async (DepositRequest request, DepositService service, ClaimsPrincipal user, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct) =>
 {
     var sub = user.FindFirst("sub")!.Value;
     var personId = int.Parse(sub);
+    if (string.IsNullOrWhiteSpace(idempotencyKey))
+    {
+        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Idempotency Key não pode estar vazio.");
+    }
     try
     {
-        var balanceCents = await service.DepositAsync(personId, request.AmountCents, ct);
+        var balanceCents = await service.DepositAsync(personId, request.AmountCents, idempotencyKey, ct);
         return Results.Ok(new { balanceCents });
     }
     catch (ArgumentException ex)
@@ -142,6 +146,10 @@ app.MapPost("/accounts/me/deposits", async (DepositRequest request, DepositServi
     catch (AccountNotFoundException ex)
     {
         return Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Conta não encontrada.", detail: ex.Message);
+    }
+    catch (IdempotencyKeyConflictException ex)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Chave de idempotência já utilizada.", detail: ex.Message);
     }
 })
 .RequireAuthorization();
