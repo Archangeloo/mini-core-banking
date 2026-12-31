@@ -2,7 +2,7 @@
 
 O "coração" de um banco digital em versão reduzida: pessoas, contas com saldo em tempo real, ledger imutável, Pix, boleto e TED, construído do zero em .NET 10.
 
-Projeto pessoal de portfólio backend. O foco é um domínio em que bug custa dinheiro, então cada regra vem com validação no Domain e decisão documentada em ADR. Testes automatizados estão no roadmap.
+Projeto pessoal de portfólio backend. O foco é um domínio em que bug custa dinheiro, então cada regra vem com validação no Domain e decisão documentada em ADR. As regras críticas de concorrência têm teste de integração contra um PostgreSQL real.
 
 ## Stack
 
@@ -13,6 +13,7 @@ Projeto pessoal de portfólio backend. O foco é um domínio em que bug custa di
 | Cache | Redis 8 (sobe no Docker, reservado para os próximos módulos) |
 | Segurança | Hash de senha PBKDF2 (`PasswordHasher` do ASP.NET Identity) · JWT (HS256) com JwtBearer |
 | Erros | `ProblemDetails` (RFC 9457) |
+| Testes | xUnit · Testcontainers (PostgreSQL 17) |
 | Infra local | Docker Compose |
 
 ## Arquitetura
@@ -48,6 +49,12 @@ dotnet user-secrets set "Jwt:Key" "<sua-chave-base64>" --project src/MiniCore.Ap
 dotnet run --project src/MiniCore.Api
 ```
 
+Para rodar os testes (precisa do Docker ligado):
+
+```bash
+dotnet test
+```
+
 A chave precisa ser aleatória e longa (48 bytes em base64). Para gerar uma no PowerShell 7:
 
 ```powershell
@@ -66,8 +73,8 @@ A API sobe em `http://localhost:5104`.
 | `POST /auth/login` | Confere e-mail e senha e devolve um JWT válido por 15 minutos | `200` · `401` |
 | `GET /people/me` | Dados da pessoa logada | `200` · `401` sem token |
 | `GET /accounts/me/balance` | Saldo da conta da pessoa logada, em centavos | `200` · `401` · `404` conta não encontrada |
-| `POST /accounts/me/deposits` | Deposita `amountCents` na própria conta | `200` · `400` valor inválido · `401` · `404` |
-| `POST /accounts/me/withdrawals` | Saca `amountCents` da própria conta (exige header `Idempotency-Key`) | `200` · `400` valor inválido ou sem chave · `401` · `404` · `422` saldo insuficiente ou chave reutilizada com outro valor |
+| `POST /accounts/me/deposits` | Deposita `amountCents` na própria conta (exige header `Idempotency-Key`) | `200` · `400` valor inválido ou sem chave · `401` · `404` · `422` chave reutilizada com outro valor ou outra operação |
+| `POST /accounts/me/withdrawals` | Saca `amountCents` da própria conta (exige header `Idempotency-Key`) | `200` · `400` valor inválido ou sem chave · `401` · `404` · `422` saldo insuficiente, ou chave reutilizada com outro valor ou outra operação |
 
 As rotas de `/people/me` e `/accounts/me` exigem `Authorization: Bearer <token>`. A conta é sempre a do dono do token: não existe id de conta na URL para trocar (proteção contra BOLA/IDOR).
 
@@ -117,10 +124,15 @@ Todo erro volta no formato `ProblemDetails` (RFC 9457). Erros inesperados viram 
 - Pessoa e conta criadas na mesma transação (`IUnitOfWork`): ou nascem as duas, ou nenhuma
 - Depósito e saque gravam o lançamento e atualizam o saldo na mesma transação SQL
 
-**Concorrência & Idempotência (em andamento)**
+**Concorrência & Idempotência**
 - `SELECT ... FOR UPDATE` na conta durante depósito e saque: duas operações na mesma conta entram em fila em vez de ler o mesmo saldo (testado à mão com dois saques simultâneos: um `200`, outro `422`)
-- Saque idempotente: header `Idempotency-Key` obrigatório, tabela `IdempotencyRecords` com índice `UNIQUE (AccountId, Key)` gravada na mesma transação do débito
-- Reenviar o mesmo saque devolve o mesmo resultado sem debitar de novo; mesma chave com valor diferente devolve `422`
+- Saque e depósito idempotentes: header `Idempotency-Key` obrigatório, tabela `IdempotencyRecords` com índice `UNIQUE (AccountId, Key)` gravada na mesma transação do lançamento
+- Reenviar o mesmo pedido devolve o saldo guardado sem debitar nem creditar de novo
+- O registro guarda valor e tipo da operação: a mesma chave com outro valor, ou usada antes num saque e agora num depósito (ou o contrário), devolve `422`
+
+**Testes**
+- Projeto `tests/MiniCore.IntegrationTests` com xUnit e Testcontainers: cada execução sobe um PostgreSQL 17 descartável
+- Teste de concorrência: dois saques simultâneos de 1000 centavos numa conta com saldo 1000 resultam em só um aprovado e saldo final 0
 
 ## Roadmap
 
@@ -131,14 +143,15 @@ Todo erro volta no formato `ProblemDetails` (RFC 9457). Erros inesperados viram 
 | Pessoas: entidade, validações, hash de senha, repositório, `POST /people` | ✅ |
 | Autenticação: login com JWT, rotas protegidas | ✅ |
 | Contas & Ledger: saldo em centavos (`long`), lançamentos imutáveis, depósito, saque, ownership | ✅ |
-| Concorrência & Idempotência: `FOR UPDATE` ✅, `Idempotency-Key` no saque ✅, no depósito ⏳ | 🚧 |
+| Concorrência & Idempotência: `FOR UPDATE`, `Idempotency-Key` em saque e depósito, teste de concorrência | ✅ |
 | Pix: cobrança com txid, BR Code, expiração e webhook com HMAC-SHA256 | ⏳ |
 | Pix: pagamento em dois estágios (reserva e liquidação) | ⏳ |
 | Boleto: emissão, webhook e job de expiração | ⏳ |
 | TED: `202 Accepted`, cut-off das 17h e compensação | ⏳ |
 | Segurança: rate limiting, dados sensíveis, modelo de ameaças | ⏳ |
 | Observabilidade: Serilog, OpenTelemetry, Prometheus, Grafana | ⏳ |
-| Testes de integração com Testcontainers e pipeline de CI | ⏳ |
+| Testes de integração com Testcontainers: base e teste de concorrência ✅, cobertura dos demais fluxos ⏳ | 🚧 |
+| Pipeline de CI | ⏳ |
 | Documentação publicada | ⏳ |
 
 ✅ pronto · 🚧 em andamento · ⏳ planejado
@@ -153,3 +166,4 @@ Cada decisão importante tem um registro com contexto, alternativas e consequên
 - [ADR 0004: Unicidade de CPF e e-mail garantida no banco](docs/adr/0004-unicidade-no-banco.md)
 - [ADR 0005: `DateOnly` na data de nascimento](docs/adr/0005-dateonly-na-data-de-nascimento.md)
 - [ADR 0006: JWT com chave simétrica em User Secrets](docs/adr/0006-jwt-com-chave-simetrica.md)
+- [ADR 0007: Lock pessimista e idempotência em saque e depósito](docs/adr/0007-lock-e-idempotencia.md)
